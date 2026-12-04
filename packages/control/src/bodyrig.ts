@@ -36,8 +36,29 @@ export const bodySkeletonFormat = 'aigg.mvp-a.spine-body/0.1';
  * Parents come before their children.
  */
 export type BodyBoneSpec = { readonly name: string; readonly parent: string | null; readonly joint: Joint; readonly end: Joint | null };
-/** A slot in draw order (first = back). `box` is the image box of its region attachment, or null for an empty slot. */
-export type BodySlotSpec = { readonly name: string; readonly bone: string; readonly box: ImageBox | null };
+/**
+ * A slot in draw order (first = back). `box` is the image box of its region attachment, or null for an empty slot.
+ * Without `scale`, the box is an integer image box: 1 image px = 1 canvas px. With `scale` (canvas px per image px, one uniform value),
+ * `box` is the canvas rectangle of the scaled image: `box.width` = `scale` × image width. The image pixels are not resampled; the region
+ * attachment gets `scaleX` = `scaleY` = `scale`.
+ */
+export type BodySlotSpec = { readonly name: string; readonly bone: string; readonly box: ImageBox | null; readonly scale?: number };
+
+/** Tolerance for `box.width / scale` to be a whole number of image px. */
+const imageSizeTolerance = 1e-6;
+
+/** The image size of a slot in image px: the box size without a scale, `box / scale` with a scale (null if that is not a whole number). */
+export function slotImageSize(slot: BodySlotSpec): { width: number; height: number } | null {
+  const box = slot.box;
+  if (!box) return null;
+  if (slot.scale === undefined) return { width: box.width, height: box.height };
+  const width = box.width / slot.scale;
+  const height = box.height / slot.scale;
+  const w = Math.round(width);
+  const h = Math.round(height);
+  if (Math.abs(width - w) > imageSizeTolerance || Math.abs(height - h) > imageSizeTolerance) return null;
+  return { width: w, height: h };
+}
 /** A rotate key in screen degrees (positive = clockwise on the screen, y down), relative to the setup pose. */
 export type ScreenKey = { readonly time: number; readonly degrees: number };
 export type BodyAnimation = { readonly name: string; readonly duration: number; readonly tracks: readonly { readonly bone: string; readonly keys: readonly ScreenKey[] }[] };
@@ -73,7 +94,22 @@ export function specProblems(spec: BodyRigSpec): string[] {
     slotNames.add(slot.name);
     if (!seen.has(slot.bone)) problems.push(`slot ${slot.name} uses the missing bone ${slot.bone}`);
     const box = slot.box;
-    if (box && (![box.left, box.top, box.width, box.height].every(Number.isSafeInteger) || box.width < 1 || box.height < 1)) problems.push(`slot ${slot.name} has a box that is not valid`);
+    if (slot.scale === undefined) {
+      if (box && (![box.left, box.top, box.width, box.height].every(Number.isSafeInteger) || box.width < 1 || box.height < 1)) problems.push(`slot ${slot.name} has a box that is not valid`);
+    } else if (!Number.isFinite(slot.scale) || slot.scale <= 0) {
+      problems.push(`slot ${slot.name} has a scale that is not a positive finite number`);
+    } else if (box) {
+      const size = slotImageSize(slot);
+      if (
+        ![box.left, box.top, box.width, box.height].every(Number.isFinite) ||
+        size === null ||
+        !Number.isSafeInteger(size.width) ||
+        !Number.isSafeInteger(size.height) ||
+        size.width < 1 ||
+        size.height < 1
+      )
+        problems.push(`slot ${slot.name} has a scaled box that is not valid (box / scale must be a whole image size)`);
+    }
   }
   for (const animation of spec.animations) {
     if (!namePattern.test(animation.name)) problems.push(`animation name ${JSON.stringify(animation.name)} is not valid`);
@@ -91,11 +127,14 @@ export function specProblems(spec: BodyRigSpec): string[] {
   return problems;
 }
 
-/** The region of an image box in a bone frame. The image stays upright in the setup pose. */
-function regionFor(bone: WorldBone, box: ImageBox, frame: SpineFrame): SpineRegion {
+/** The region of an image box in a bone frame. The image stays upright in the setup pose. A scaled slot gets `scaleX` and `scaleY`. */
+function regionFor(bone: WorldBone, slot: BodySlotSpec & { box: ImageBox }, frame: SpineFrame): SpineRegion {
+  const box = slot.box;
   const center = toSpine(frame, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
   const local = rotate({ x: center.x - bone.x, y: center.y - bone.y }, -bone.rotation);
-  return { x: clean(local.x), y: clean(local.y), rotation: clean(-bone.rotation), width: box.width, height: box.height };
+  const size = slotImageSize(slot) as { width: number; height: number };
+  const scale = slot.scale === undefined ? {} : { scaleX: slot.scale, scaleY: slot.scale };
+  return { x: clean(local.x), y: clean(local.y), rotation: clean(-bone.rotation), ...scale, width: size.width, height: size.height };
 }
 
 /**
@@ -126,7 +165,7 @@ export function buildBodySkeleton(spec: BodyRigSpec): SpineSkeleton {
   const attachments: Record<string, Record<string, SpineRegion>> = {};
   const slots: SpineSlot[] = spec.slots.map((slot) => {
     if (!slot.box) return { name: slot.name, bone: slot.bone };
-    attachments[slot.name] = { [slot.name]: regionFor(world.get(slot.bone) as WorldBone, slot.box, spec.frame) };
+    attachments[slot.name] = { [slot.name]: regionFor(world.get(slot.bone) as WorldBone, { ...slot, box: slot.box }, spec.frame) };
     return { name: slot.name, bone: slot.bone, attachment: slot.name };
   });
   const corners = spec.slots.flatMap((slot) => (slot.box ? regionCorners(world.get(slot.bone) as WorldBone, attachments[slot.name]?.[slot.name] as SpineRegion) : []));
@@ -186,7 +225,7 @@ export function animationLength(skeleton: SpineSkeleton, animation: string): num
   return Math.max(0, ...Object.values(skeleton.animations[animation]?.bones ?? {}).flatMap((timeline) => timeline.rotate.map((key) => key.time ?? 0)));
 }
 
-/** A region image: the cropped part raster and its box on the source canvas. */
+/** A region image: the cropped part raster and its box on the source canvas. A box larger or smaller than the raster scales the raster (nearest neighbor, preview only). */
 export type RegionImage = { readonly raster: Raster; readonly box: ImageBox };
 
 const invert = (m: Affine): Affine => {
@@ -233,8 +272,9 @@ export function renderPose(
     for (let y = y0; y <= y1; y += 1) {
       for (let x = x0; x <= x1; x += 1) {
         const p = apply(inverse, { x: x + 0.5, y: y + 0.5 });
-        const sx = Math.floor(p.x) - box.left;
-        const sy = Math.floor(p.y) - box.top;
+        // Box px to raster px. Without a scale the factor is exactly 1 and the box corner is an integer, as in the earlier renderer.
+        const sx = Math.floor(((p.x - box.left) * raster.width) / box.width);
+        const sy = Math.floor(((p.y - box.top) * raster.height) / box.height);
         if (sx < 0 || sy < 0 || sx >= raster.width || sy >= raster.height) continue;
         const i = (sy * raster.width + sx) * 4;
         const a = raster.data[i + 3] ?? 0;
@@ -340,7 +380,20 @@ export function checkBodySkeleton(value: unknown, spec: BodyRigSpec): Check[] {
       continue;
     }
     const typedRegion = region as SpineRegion;
-    if (typedRegion.width !== box.width || typedRegion.height !== box.height) regionProblems.push(`${item.slot}: size ${typedRegion.width}x${typedRegion.height}, image ${box.width}x${box.height}`);
+    const size = slotImageSize(slotSpec);
+    if (size === null) {
+      regionProblems.push(`${item.slot}: the spec box is not a whole image size at the spec scale`);
+      continue;
+    }
+    if (typedRegion.width !== size.width || typedRegion.height !== size.height)
+      regionProblems.push(`${item.slot}: size ${typedRegion.width}x${typedRegion.height}, image ${size.width}x${size.height}`);
+    // Region scale: absent without a spec scale; otherwise both values equal to the spec scale (one uniform value, no per-part change).
+    if (slotSpec.scale === undefined) {
+      if (region.scaleX !== undefined || region.scaleY !== undefined) regionProblems.push(`${item.slot}: a region scale without a spec scale`);
+    } else if (region.scaleX !== slotSpec.scale || region.scaleY !== slotSpec.scale) {
+      regionProblems.push(`${item.slot}: region scale ${String(region.scaleX)} x ${String(region.scaleY)}, spec scale ${slotSpec.scale}`);
+      continue;
+    }
     const corners = regionCorners(world.get(slotSpec.bone) as WorldBone, typedRegion).map((p) => toImage(spec.frame, p));
     const expected = [
       { x: box.left, y: box.top },

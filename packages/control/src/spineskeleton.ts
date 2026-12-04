@@ -77,7 +77,8 @@ export const spineDegrees = (screenDegrees: number): number => clean(-screenDegr
 
 export type SpineBone = { name: string; parent?: string; length?: number; rotation?: number; x?: number; y?: number };
 export type SpineSlot = { name: string; bone: string; attachment?: string; color?: string };
-export type SpineRegion = { x: number; y: number; rotation: number; width: number; height: number };
+/** `scaleX` and `scaleY` are the Spine region scale (default 1). The sheet assembly writes one uniform value for all regions of a character. */
+export type SpineRegion = { x: number; y: number; rotation: number; width: number; height: number; scaleX?: number; scaleY?: number };
 export type SpineKey = { time?: number; value?: number };
 export type SpineSkeleton = {
   skeleton: { spine: string; x: number; y: number; width: number; height: number; images: string; audio: string };
@@ -147,8 +148,8 @@ export function regionWorld(bone: WorldBone, region: SpineRegion): WorldBone {
 /** The four corners of a region in Spine world coordinates, in the order top-left, top-right, bottom-right, bottom-left of the image. */
 export function regionCorners(bone: WorldBone, region: SpineRegion): Joint[] {
   const center = regionWorld(bone, region);
-  const w = region.width / 2;
-  const h = region.height / 2;
+  const w = (region.width * (region.scaleX ?? 1)) / 2;
+  const h = (region.height * (region.scaleY ?? 1)) / 2;
   return [
     { x: -w, y: h },
     { x: w, y: h },
@@ -255,7 +256,7 @@ export const allowed = {
   bone: ['name', 'parent', 'length', 'rotation', 'x', 'y', 'color'],
   slot: ['name', 'bone', 'attachment', 'color'],
   skin: ['name', 'attachments'],
-  region: ['type', 'path', 'x', 'y', 'rotation', 'width', 'height', 'color'],
+  region: ['type', 'path', 'x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height', 'color'],
   animation: ['bones'],
   timeline: ['rotate'],
   key: ['time', 'value']
@@ -425,6 +426,7 @@ export function checkArmSkeleton(value: unknown, input: ArmRigInput): Check[] {
       continue;
     }
     const typed = region as SpineRegion;
+    if (region.scaleX !== undefined || region.scaleY !== undefined) regionProblems.push(`${item.slot}: the arm package does not use a region scale`);
     if (typed.width !== box.width || typed.height !== box.height) regionProblems.push(`${item.slot}: size ${typed.width}x${typed.height}, image ${box.width}x${box.height}`);
     const corners = regionCorners(world.get(slot.bone) as WorldBone, typed).map((p) => toImage(input.frame, p));
     const expected = [
