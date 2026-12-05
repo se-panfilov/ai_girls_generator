@@ -13,16 +13,16 @@ The stage order below is the owner-approved strategic priority order. It is not 
 
 ### Stage order
 
-| Stage | Name                                   | Status                                                                                                    | Content                                                                                                                                                                                        |
-| ----- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Technical MVP                          | Demonstrated for the tested scope. See [Stage 1 evidence](#stage-1-evidence-and-limits).                  | Generated modular character sheets were extracted, assembled, and animated on the shared candidate skeleton.                                                                                   |
-| 2     | Uniform Scaling                        | **Current immediate technical priority.** In progress in pull request #65 (not merged, owner check open). | One consistent source-to-contract scale for the full character. See [Stage 2](#stage-2-uniform-scaling).                                                                                       |
-| 3     | Character Generation Quality Research  | Not started. Critical product feasibility stage. The [Quality Gate](#quality-gate) follows it.            | Show that AIGG can make attractive, anatomically coherent, rig-compatible character art that needs only minor manual finishing. See [Stage 3](#stage-3-character-generation-quality-research). |
-| 4     | Automatic Joint and Landmark Detection | Not started. Waits for the Quality Gate.                                                                  | Better automatic placement proposals and confidence reports. Human verification stays available.                                                                                               |
-| 5     | Interactive Calibration                | Not started. Waits for the Quality Gate.                                                                  | The minimum necessary AIGG Studio Rig Calibration functions (D36). No speculative interfaces before the workflow shows what users must adjust.                                                 |
-| 6     | Integrated Workflow                    | Not started. Waits for the Quality Gate.                                                                  | Generation, validation, extraction, calibration, assembly, and export in one reproducible process with explicit human approval points.                                                         |
-| 7     | Appearance Variants                    | Not started. Waits for the Quality Gate.                                                                  | More than one visual appearance and replaceable components, with compatible animation and skeleton structures.                                                                                 |
-| 8     | Production Reliability                 | Not started. Waits for the Quality Gate.                                                                  | Measure repeatability, accepted-character yield, time, cost, and manual effort.                                                                                                                |
+| Stage | Name                                   | Status                                                                                                                 | Content                                                                                                                                                                                        |
+| ----- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Technical MVP                          | Demonstrated for the tested scope. See [Stage 1 evidence](#stage-1-evidence-and-limits).                               | Generated modular character sheets were extracted, assembled, and animated on the shared candidate skeleton.                                                                                   |
+| 2     | Uniform Scaling                        | **Current immediate technical priority.** Implemented in pull request #65 (merged). Owner Spine and viewer check open. | One consistent source-to-contract scale for the full character. See [Stage 2](#stage-2-uniform-scaling).                                                                                       |
+| 3     | Character Generation Quality Research  | Not started. Critical product feasibility stage. The [Quality Gate](#quality-gate) follows it.                         | Show that AIGG can make attractive, anatomically coherent, rig-compatible character art that needs only minor manual finishing. See [Stage 3](#stage-3-character-generation-quality-research). |
+| 4     | Automatic Joint and Landmark Detection | Not started. Waits for the Quality Gate.                                                                               | Better automatic placement proposals and confidence reports. Human verification stays available.                                                                                               |
+| 5     | Interactive Calibration                | Not started. Waits for the Quality Gate.                                                                               | The minimum necessary AIGG Studio Rig Calibration functions (D36). No speculative interfaces before the workflow shows what users must adjust.                                                 |
+| 6     | Integrated Workflow                    | Not started. Waits for the Quality Gate.                                                                               | Generation, validation, extraction, calibration, assembly, and export in one reproducible process with explicit human approval points.                                                         |
+| 7     | Appearance Variants                    | Not started. Waits for the Quality Gate.                                                                               | More than one visual appearance and replaceable components, with compatible animation and skeleton structures.                                                                                 |
+| 8     | Production Reliability                 | Not started. Waits for the Quality Gate.                                                                               | Measure repeatability, accepted-character yield, time, cost, and manual effort.                                                                                                                |
 
 Stage 3 comes before substantial investment in automatic landmark detection (Stage 4), interactive calibration UI (Stage 5), and pipeline orchestration (Stage 6).
 
@@ -47,7 +47,7 @@ Stage 1 is demonstrated for the tested scope only. Keep these levels separate:
 - Keep geometry validation meaningful.
 
 Goal: technically coherent character assemblies with acceptable joint placement and scale. This stage does not need production-quality art.
-Status: in progress in pull request #65 (not merged). It waits for the owner Spine and viewer check. The feasibility assessment is in [the V2-M1 validation, Part 2](proposals/V2_M1_SPINE_VALIDATION.md#assessment).
+Status: implemented in pull request #65 (merged, [uniform scale report](proposals/V2_M1_UNIFORM_SCALE.md)). It waits for the owner Spine and viewer check. The feasibility assessment is in [the V2-M1 validation, Part 2](proposals/V2_M1_SPINE_VALIDATION.md#assessment).
 
 ### Stage 3: Character Generation Quality Research
 
@@ -63,6 +63,13 @@ The research is not limited to prompt tuning. Candidate approaches:
 When the owner authorizes the stage, the research examines relevant tools, models, and reference-conditioning techniques.
 No model, tool, architecture, or workflow is selected as the winner in advance. The ranking in [G-Research-1](proposals/G_RESEARCH_1_MODULAR_GENERATORS.md) is input, not a selection.
 The synthetic C0.5 geometry reference and the Jun-derived geometry reference both stay available for future experiments. The Jun-derived reference keeps its licensed test asset restrictions.
+
+#### Preferred research direction: character-first (D38)
+
+**Accepted by the owner (D38), research priority only.** Inside Stage 3, the preferred research direction is whole-character generation followed by modular decomposition (candidate approaches 2 and 4 above).
+It is not an accepted replacement pipeline. Pipeline v2 stays the primary workflow (D35) and the experimental baseline. The other candidate approaches stay possible.
+The proposed research workflow (stages A to G), the unverified hypotheses H1 to H5, and the proposed first experiment CF-1 are in [the character-first research direction](proposals/CHARACTER_FIRST_RESEARCH_DIRECTION.md).
+CF-1 compares single-view and multi-view-assisted decomposition of one approved character reference. It is **not authorized** for execution.
 
 ### Quality Gate
 

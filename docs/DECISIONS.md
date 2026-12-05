@@ -27,6 +27,7 @@ These items come from the owner. They are not open.
 | Pipeline generations: Pipeline v1 (concept decomposition) is deprecated and retained. Pipeline v2 (direct modular generation) is the primary workflow. See D35.                                                                                                       |
 | Interactive user tools are pages of one Vue 3 + TypeScript + Vite application, AIGG Studio. Implementation is not authorized. See D36.                                                                                                                                |
 | Development priority after the technical MVP: quality-first. Character quality is the primary product value. A Quality Gate after the Character Generation Quality Research stage comes before substantial investment in advanced automation and user tools. See D37. |
+| Preferred research direction for Stage 3 (D37): whole-character generation followed by modular decomposition (character-first). A research priority, not a replacement pipeline. Pipeline v2 stays primary. See D38.                                                  |
 
 ## Open decisions
 
@@ -177,6 +178,26 @@ Not changed by D37:
 - The detailed measurable rubric, the representative character test set, and the limits of manual finishing effort are not decided. The owner agrees them before the Stage 3 evaluation runs.
 
 Changed documents: [the roadmap](ROADMAP.md#quality-first-development-priorities-d37) (stage order, Quality Gate, current priority), [AGENTS.md](../AGENTS.md) (project status, MVP-first development).
+
+### D38: character-first research direction
+
+Accepted owner decision (research priority only). The preferred research direction for Stage 3 of D37 (Character Generation Quality Research) is whole-character generation followed by modular decomposition (the character-first direction).
+
+Reason: image generation models can possibly make a coherent, attractive whole character more easily than many separate parts that must agree in anatomy, perspective, and style. This is a research hypothesis, not a verified fact.
+
+Also recorded (proposed, not accepted): the research workflow (stages A to G), the hypotheses H1 to H5, the first experiment CF-1 (single-view against multi-view-assisted decomposition), and the architecture principles. See [the character-first research direction](proposals/CHARACTER_FIRST_RESEARCH_DIRECTION.md).
+
+Not changed by D38:
+
+- D35 stays accepted. Pipeline v2 (direct modular generation) stays implemented, available, and the primary workflow. It is the experimental baseline. Pipeline v1 stays deprecated and retained. A change of the primary workflow needs a separate owner decision.
+- D37 stays authoritative: the stage order, the Quality Gate, and its open rubric, test set, and effort limits.
+- D33 and D36 stay accepted. No AIGG Studio implementation is authorized.
+- D38 closes no other entry. D27, D28, D29, D31, and all other open decisions stay open.
+- The hypotheses are not verified. Earlier experimental results are not proof for or against the direction.
+- No experiment, model, tool, generation run, GPU rental, or paid API call is authorized. CF-1 needs a separate owner authorization.
+- No change to the rig contract, C0.5, the shared skeleton, the animation set, the existing prompts, or the existing experimental evidence.
+
+Changed documents: [the character-first research direction](proposals/CHARACTER_FIRST_RESEARCH_DIRECTION.md) (new), [the roadmap](ROADMAP.md#stage-3-character-generation-quality-research) (Stage 3), [the Pipeline v2 ADR](proposals/PIPELINE_V2_ADR.md) (related documents), [the AIGG Studio ADR](proposals/AIGG_STUDIO_ADR.md) (related documents), [the glossary](GLOSSARY.md).
 
 ## Open decision notes
 

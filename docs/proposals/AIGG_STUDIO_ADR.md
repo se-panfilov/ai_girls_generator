@@ -10,6 +10,7 @@ Related documents:
 - Pipeline v2 part construction rules and human calibration: pull request #56, `docs/proposals/V2_CONSTRUCTION_AND_CALIBRATION.md` (**Proposed**, not merged). This document calls it "the calibration proposal". It defines `calibration.json` and the outline of the calibration page.
 - [MVP-C browser playback](MVP_C_BROWSER_PLAYBACK.md) and [the `@aigg/viewer` README](../../packages/viewer/README.md)
 - [Component inventory](../COMPONENT_INVENTORY.md#aiggviewer)
+- [Character-first research direction](CHARACTER_FIRST_RESEARCH_DIRECTION.md) (D38, research only): its optional calibration stage (stage F) uses the Studio direction. It does not change D36 and authorizes no implementation.
 
 ## Contents
 
