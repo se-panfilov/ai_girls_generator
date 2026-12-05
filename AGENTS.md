@@ -10,7 +10,7 @@ Keep package-specific requirements in package documentation and common rules her
 The repository is at the draft stage. Experimental packages for the MVP vertical slice exist (see [the workspace layout](docs/WORKSPACES.md#existing-packages)). No production pipeline exists yet.
 The documents in `docs/` are drafts. Many design choices are still open in [the decision log](docs/DECISIONS.md).
 Do not implement an open decision as if it were accepted. Ask, or implement the part that does not depend on it.
-The current priority is the Pipeline v2 MVP core, built as an MVP vertical slice. See [MVP-first development](#mvp-first-development) and [the roadmap](docs/ROADMAP.md#pipeline-v2--mvp-core).
+The technical MVP (the Pipeline v2 MVP core vertical slice) is demonstrated for the tested scope. The current priority is the quality-first stage order (decision D37): uniform scaling first, then character generation quality research and its Quality Gate. See [the roadmap](docs/ROADMAP.md#quality-first-development-priorities-d37).
 Pipeline v2 (direct modular generation) is the primary workflow. Pipeline v1 (concept decomposition) is deprecated and retained (decision D35). Follow [the Pipeline v1 policy](docs/PIPELINE_V1.md#deprecation-and-compatibility-policy). Check [the component inventory](docs/COMPONENT_INVENTORY.md) before a change to a shared component.
 
 ## Enforced rules
@@ -97,6 +97,7 @@ The owner accepted this development strategy (decision D33 in [the decision log]
 
 - **Stop conditions.** Stop refining a component when it is good enough for the current vertical slice. Track remaining defects as follow-up work.
 - **Decision-making.** When choosing between a complete pipeline with known noncritical defects and a polished isolated subsystem, prefer the complete pipeline.
+- **Quality-first stage order (D37).** After the technical MVP, the owner-approved stage order in [the roadmap](docs/ROADMAP.md#quality-first-development-priorities-d37) applies. Character generation quality research and its Quality Gate come before substantial investment in automation and user tools. This research is a product feasibility stage, not a local quality improvement.
 - **Preserve safeguards.** MVP-first never overrides security, licensing, provenance, data integrity, owner approvals, expenditure restrictions, or repository governance.
 
 These rules change priorities only. They do not change the other rules in this file:

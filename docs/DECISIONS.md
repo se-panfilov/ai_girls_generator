@@ -7,25 +7,26 @@ Only the owner closes an entry. An agent can add options and a recommendation, b
 
 These items come from the owner. They are not open.
 
-| Requirement                                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The factory makes rig-compatible layered cutout characters for one shared skeleton.                                                                                                                                                   |
-| All characters share one animation set. Version 1 has no character-specific skeletons or animations.                                                                                                                                  |
-| Version 1 is the pipeline, not a game or an engine.                                                                                                                                                                                   |
-| The game that uses the packages is built with Vue 3, TypeScript, and probably Electron, with a DOM UI.                                                                                                                                |
-| The game does not use PixiJS, Phaser, or Three.js.                                                                                                                                                                                    |
-| Required animations: `idle`, `run`, `jump`, `shoot_stand`, `shoot_crouch`, `hit`, facing left and right.                                                                                                                              |
-| The repository is an npm workspaces monorepo. Code runs on Node.js.                                                                                                                                                                   |
-| No license purchase or paid API call without the owner's approval.                                                                                                                                                                    |
-| Everything in the repository is in English: code, comments, user interface, documentation, and reports.                                                                                                                               |
-| New custom tooling is TypeScript on Node.js. Shell is only a thin wrapper. See [engineering requirements](ENGINEERING_REQUIREMENTS.md).                                                                                               |
-| Supported operating systems for the current gates: macOS and Linux. Windows is not tested.                                                                                                                                            |
-| The purchase of Spine Essential is approved in principle. The owner buys it. Spine Professional is not part of this approval.                                                                                                         |
-| Full GPU and performance tests wait until realistic game assets and mass-render scenarios exist. They are not a gate for D22 or for the design of D23. The performance question of D24 stays open.                                    |
-| Future intent for version 2 or later: an Equipment System that is independent of the character appearance. See [Future Equipment System](ROADMAP.md#future-equipment-system-v2) and D25. The implementation details are not approved. |
-| Development priority: MVP-first. The near-term priority is one end-to-end MVP vertical slice. See D33 and [MVP-first development](../AGENTS.md#mvp-first-development).                                                                |
-| Pipeline generations: Pipeline v1 (concept decomposition) is deprecated and retained. Pipeline v2 (direct modular generation) is the primary workflow. See D35.                                                                       |
-| Interactive user tools are pages of one Vue 3 + TypeScript + Vite application, AIGG Studio. Implementation is not authorized. See D36.                                                                                                |
+| Requirement                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The factory makes rig-compatible layered cutout characters for one shared skeleton.                                                                                                                                                                                   |
+| All characters share one animation set. Version 1 has no character-specific skeletons or animations.                                                                                                                                                                  |
+| Version 1 is the pipeline, not a game or an engine.                                                                                                                                                                                                                   |
+| The game that uses the packages is built with Vue 3, TypeScript, and probably Electron, with a DOM UI.                                                                                                                                                                |
+| The game does not use PixiJS, Phaser, or Three.js.                                                                                                                                                                                                                    |
+| Required animations: `idle`, `run`, `jump`, `shoot_stand`, `shoot_crouch`, `hit`, facing left and right.                                                                                                                                                              |
+| The repository is an npm workspaces monorepo. Code runs on Node.js.                                                                                                                                                                                                   |
+| No license purchase or paid API call without the owner's approval.                                                                                                                                                                                                    |
+| Everything in the repository is in English: code, comments, user interface, documentation, and reports.                                                                                                                                                               |
+| New custom tooling is TypeScript on Node.js. Shell is only a thin wrapper. See [engineering requirements](ENGINEERING_REQUIREMENTS.md).                                                                                                                               |
+| Supported operating systems for the current gates: macOS and Linux. Windows is not tested.                                                                                                                                                                            |
+| The purchase of Spine Essential is approved in principle. The owner buys it. Spine Professional is not part of this approval.                                                                                                                                         |
+| Full GPU and performance tests wait until realistic game assets and mass-render scenarios exist. They are not a gate for D22 or for the design of D23. The performance question of D24 stays open.                                                                    |
+| Future intent for version 2 or later: an Equipment System that is independent of the character appearance. See [Future Equipment System](ROADMAP.md#future-equipment-system-v2) and D25. The implementation details are not approved.                                 |
+| Development priority: MVP-first. The near-term priority is one end-to-end MVP vertical slice. See D33 and [MVP-first development](../AGENTS.md#mvp-first-development). The vertical slice is Stage 1 of D37.                                                          |
+| Pipeline generations: Pipeline v1 (concept decomposition) is deprecated and retained. Pipeline v2 (direct modular generation) is the primary workflow. See D35.                                                                                                       |
+| Interactive user tools are pages of one Vue 3 + TypeScript + Vite application, AIGG Studio. Implementation is not authorized. See D36.                                                                                                                                |
+| Development priority after the technical MVP: quality-first. Character quality is the primary product value. A Quality Gate after the Character Generation Quality Research stage comes before substantial investment in advanced automation and user tools. See D37. |
 
 ## Open decisions
 
@@ -141,6 +142,41 @@ Also accepted (principles): one application with route-based pages, no microfron
 Not changed by D36: no implementation is authorized (no scaffold, package, dependency, endpoint, or viewer change). D36 closes no other entry. It does not decide D1 (runtime), D21 (package names), or D27. It does not change the rig contract or the calibration proposal (pull request #56).
 
 Changed documents: [the AIGG Studio ADR](proposals/AIGG_STUDIO_ADR.md) (new), [the roadmap](ROADMAP.md#aigg-studio-d36), [the architecture](ARCHITECTURE.md), [the glossary](GLOSSARY.md).
+
+### D37: quality-first development priorities
+
+Accepted owner decision. Character quality is the primary product value of AIGG. Automation has value only when it helps to make attractive, usable game characters with reasonable human effort and cost.
+An automated pipeline that makes characters of consistently mediocre quality is not a successful product.
+
+Selected option: the owner-approved stage order and the product-level Quality Gate in [the roadmap](ROADMAP.md#quality-first-development-priorities-d37):
+
+1. Technical MVP. Demonstrated for the tested scope.
+2. Uniform Scaling. The current immediate technical priority.
+3. Character Generation Quality Research. A critical product feasibility stage.
+4. Automatic Joint and Landmark Detection.
+5. Interactive Calibration (AIGG Studio Rig Calibration, D36).
+6. Integrated Workflow.
+7. Appearance Variants.
+8. Production Reliability.
+
+The Quality Gate follows Stage 3. Substantial investment in automatic landmark detection, interactive calibration UI, and pipeline orchestration waits for the gate result.
+The quality target ("approximately 90 % ready before manual finishing"), the gate outcomes (PASS, PARTIAL, FAIL), and the distinctions between the evaluation dimensions are in the roadmap.
+The "90 % ready" target is a product-quality target. It is not a measured score and not a 90 % generation success rate.
+
+Reason: the stage experiments and the V2-M1 pilot show that generated modular sheets can be extracted, assembled, and animated on the candidate skeleton for the tested scope. They do not show that the characters are attractive enough for a product.
+More automation and user tools have value only if the generated art is good enough. The Quality Gate makes this product question explicit before larger investment.
+
+Not changed by D37:
+
+- D35 stays accepted. Pipeline v2 is the primary workflow. D37 does not reopen Pipeline v1 against Pipeline v2.
+- D33 stays accepted. Its safeguards, the research budget rule, the stop conditions, and the acceptance levels still apply. D37 sets the stage order after the technical MVP.
+- D36 stays accepted. AIGG Studio is the direction for Stage 5. No implementation is authorized.
+- D37 closes no other entry. D27, D28, D29, D31, and all other open decisions stay open. Stage 3 results can be input to them.
+- No model, tool, architecture, or workflow is selected for Stage 3. No model download, GPU rental, paid API call, or benchmark run is authorized. The owner authorizes each implementation and research task separately.
+- No change to the rig contract, C0.5, the shared skeleton, the animation set, Prompt v3.1, or the acceptance thresholds of existing experiments.
+- The detailed measurable rubric, the representative character test set, and the limits of manual finishing effort are not decided. The owner agrees them before the Stage 3 evaluation runs.
+
+Changed documents: [the roadmap](ROADMAP.md#quality-first-development-priorities-d37) (stage order, Quality Gate, current priority), [AGENTS.md](../AGENTS.md) (project status, MVP-first development).
 
 ## Open decision notes
 
