@@ -245,6 +245,8 @@ export function sheetExtractCommand(options: SheetExtractOptions): CommandResult
       descriptor: descriptorInfo
     },
     rig,
+    // The descriptor scale (G1), copied without a change when the descriptor has it. sheet-assemble uses it as one uniform region scale.
+    ...(descriptor.scale === undefined ? {} : { scale: { sheetPxPerContractPx: descriptor.scale.sheetPxPerContractPx } }),
     pixelPolicy: {
       copy: 'exact',
       alpha: 'straight, preserved',

@@ -26,6 +26,14 @@ export const waveEvidenceTime = 1;
 export const maxManifestBytes = 4 * 1024 * 1024;
 
 const slotPattern = /^[a-z][a-z0-9_]{0,63}$/;
+/** Range of `scale.sheetPxPerContractPx`, the same as in the descriptor check. */
+export const minSheetPxPerContractPx = 0.05;
+export const maxSheetPxPerContractPx = 20;
+
+/** The uniform region scale k (contract px per sheet px) = 1 / sheetPxPerContractPx. No scale field: k = 1. */
+export function uniformScale(extraction: Pick<ExtractionInput, 'scale'>): number {
+  return extraction.scale === null ? 1 : 1 / extraction.scale.sheetPxPerContractPx;
+}
 const hexPattern = /^[0-9a-f]{64}$/;
 
 type ManifestPoint = { readonly bone: string; readonly local: Joint };
@@ -40,6 +48,8 @@ export type ManifestPart = {
 };
 export type ExtractionInput = {
   readonly rig: { readonly rigId: string; readonly contractVersion: string; readonly contractSha256: string };
+  /** The descriptor scale copied by sheet-extract (sheet px per contract px), or null when the descriptor has none. */
+  readonly scale: { readonly sheetPxPerContractPx: number } | null;
   readonly parts: readonly ManifestPart[];
   readonly absent: readonly string[];
 };
@@ -88,13 +98,26 @@ export function parseExtraction(bytes: Buffer): ExtractionInput {
       joints: points
     };
   });
+  let scale: { sheetPxPerContractPx: number } | null = null;
+  if (value.scale !== undefined) {
+    const item = value.scale;
+    // The same range as the descriptor field (modularsheet.ts). Only this one key.
+    if (
+      !isRecord(item) ||
+      Object.keys(item).some((key) => key !== 'sheetPxPerContractPx') ||
+      typeof item.sheetPxPerContractPx !== 'number' ||
+      !(item.sheetPxPerContractPx >= minSheetPxPerContractPx && item.sheetPxPerContractPx <= maxSheetPxPerContractPx)
+    )
+      fail('E_EXTRACTION_FORMAT', `extraction.json scale must be { sheetPxPerContractPx } with a number from ${minSheetPxPerContractPx} to ${maxSheetPxPerContractPx}.`);
+    scale = { sheetPxPerContractPx: item.sheetPxPerContractPx };
+  }
   if (!Array.isArray(value.absentSlots)) fail('E_EXTRACTION_FORMAT', 'extraction.json has no absentSlots.');
   const absent = value.absentSlots.map((item: unknown) => {
     if (!isRecord(item) || typeof item.slot !== 'string' || !slotPattern.test(item.slot) || item.status !== 'absent_by_design')
       fail('E_EXTRACTION_FORMAT', 'absentSlots has an entry that is not valid.');
     return item.slot;
   });
-  return { rig: { rigId: rig.rigId, contractVersion: rig.contractVersion, contractSha256: rig.contractSha256 }, parts, absent };
+  return { rig: { rigId: rig.rigId, contractVersion: rig.contractVersion, contractSha256: rig.contractSha256 }, scale, parts, absent };
 }
 
 export type Placement = {
@@ -102,33 +125,45 @@ export type Placement = {
   readonly bone: string;
   readonly method: 'descriptor_joint' | 'attachment_rect';
   readonly anchorBone: string | null;
-  /** Top-left corner of the part on the contract canvas (contract px, y down), before and after rounding to whole pixels. */
+  /**
+   * Top-left corner of the part on the contract canvas (contract px, y down), before and after rounding to whole pixels.
+   * With k = 1 the corner is rounded (the earlier behavior). With another k the box is not an image-px grid, so the corner is not rounded.
+   */
   readonly exact: Joint;
+  /** The canvas rectangle of the part: corner, and the source size times k. */
   readonly box: ImageBox;
   readonly rounding: Joint;
   /** Box corner minus the attachment rectangle corner. 0 means the joint placement and the contract rectangle agree. */
   readonly rectDelta: Joint;
-  /** Part size divided by the attachment rectangle size. 1 means no scale difference. No resampling is done. */
+  /** Source part size (original PNG px) divided by the attachment rectangle size. 1 means no scale difference. No resampling is done. */
   readonly scale: { readonly x: number; readonly y: number };
+  /** The uniform region scale k of the character (the same for every part). */
+  readonly uniformScale: number;
+  /** Transformed size (k times the source size) divided by the attachment rectangle size. */
+  readonly transformedScale: { readonly x: number; readonly y: number };
   /** For each supplied joint: its canvas position after placement, minus the contract joint of that bone. */
   readonly jointResiduals: readonly { readonly bone: string; readonly dx: number; readonly dy: number; readonly distance: number }[];
 };
 
-/** Places one part on the contract canvas. Pure arithmetic: no pixel is changed. */
-export function placePart(part: ManifestPart, contract: ControlContract): Placement {
+/**
+ * Places one part on the contract canvas. Pure arithmetic: no pixel is changed. `k` is the uniform scale of the character (contract px
+ * per sheet px): the anchor joint goes on its contract joint, and every local offset (box size, other joints) is multiplied by k.
+ */
+export function placePart(part: ManifestPart, contract: ControlContract, k = 1): Placement {
+  if (!Number.isFinite(k) || k <= 0) fail('E_ASSEMBLY_SCALE', 'The uniform scale must be a positive finite number.');
   const slot = contract.slots.get(part.slot);
   if (slot === undefined) fail('E_ASSEMBLY_SLOT', `The contract has no slot ${part.slot}.`);
   const rect = slot.attachmentRect;
   const anchor = part.joints?.find((point) => point.bone === slot.bone) ?? null;
   const contractJoint = anchor ? contract.bones.get(anchor.bone)?.joint : undefined;
-  const exact = anchor && contractJoint ? { x: contractJoint.x - anchor.local.x, y: contractJoint.y - anchor.local.y } : { x: rect.x, y: rect.y };
-  const left = Math.round(exact.x);
-  const top = Math.round(exact.y);
+  const exact = anchor && contractJoint ? { x: contractJoint.x - k * anchor.local.x, y: contractJoint.y - k * anchor.local.y } : { x: rect.x, y: rect.y };
+  const left = k === 1 ? Math.round(exact.x) : exact.x;
+  const top = k === 1 ? Math.round(exact.y) : exact.y;
   const residuals = (part.joints ?? []).map((point) => {
     const target = contract.bones.get(point.bone)?.joint;
     if (target === undefined) fail('E_ASSEMBLY_JOINT', `${part.slot}: the contract has no bone ${point.bone}.`);
-    const dx = left + point.local.x - target.x;
-    const dy = top + point.local.y - target.y;
+    const dx = left + k * point.local.x - target.x;
+    const dy = top + k * point.local.y - target.y;
     return { bone: point.bone, dx, dy, distance: Math.hypot(dx, dy) };
   });
   return {
@@ -137,10 +172,12 @@ export function placePart(part: ManifestPart, contract: ControlContract): Placem
     method: anchor && contractJoint ? 'descriptor_joint' : 'attachment_rect',
     anchorBone: anchor ? anchor.bone : null,
     exact,
-    box: { left, top, width: part.size.width, height: part.size.height },
+    box: { left, top, width: k === 1 ? part.size.width : k * part.size.width, height: k === 1 ? part.size.height : k * part.size.height },
     rounding: { x: left - exact.x, y: top - exact.y },
     rectDelta: { x: left - rect.x, y: top - rect.y },
     scale: { x: part.size.width / rect.w, y: part.size.height / rect.h },
+    uniformScale: k,
+    transformedScale: { x: (k * part.size.width) / rect.w, y: (k * part.size.height) / rect.h },
     jointResiduals: residuals
   };
 }
@@ -220,10 +257,12 @@ export function sheetAssembleCommand(options: SheetAssemblyOptions): CommandResu
 
   // Geometry: coordinate frames. Sheet px (V2-2 source box) -> part px (crop) -> contract canvas px (y down) -> Spine units (y up, origin = rigOrigin).
   const frame: SpineFrame = { origin: contract.rigOrigin };
-  const placements = extraction.parts.map((part) => placePart(part, contract));
+  // One uniform scale for the whole character (G1). k = 1 without a scale field: the earlier placement, byte for byte.
+  const k = uniformScale(extraction);
+  const placements = extraction.parts.map((part) => placePart(part, contract, k));
   const placementOf = new Map(placements.map((item) => [item.slot, item]));
   const ordered = [...contract.slots.values()].sort((a, b) => a.drawOrder - b.drawOrder);
-  const slotSpecs: BodySlotSpec[] = ordered.map((slot) => ({ name: slot.id, bone: slot.bone, box: placementOf.get(slot.id)?.box ?? null }));
+  const slotSpecs: BodySlotSpec[] = ordered.map((slot) => ({ name: slot.id, bone: slot.bone, box: placementOf.get(slot.id)?.box ?? null, ...(k === 1 ? {} : { scale: k }) }));
   const boneSpecs = contractBoneSpecs(contract);
   const animations = demoAnimations(new Set(boneSpecs.map((bone) => bone.name)));
   const spec: BodyRigSpec = { frame, bones: boneSpecs, slots: slotSpecs, animations };
@@ -258,6 +297,7 @@ export function sheetAssembleCommand(options: SheetAssemblyOptions): CommandResu
     worst === undefined || worst.distance <= tolerancePx,
     worst === undefined ? 'No descriptor joints.' : `Largest joint residual after placement: ${worst.distance.toFixed(3)} px (${worst.slot}.${worst.bone}). Tolerance ${tolerancePx.toFixed(1)} px.`
   );
+  // Original asset dimensions: unchanged check (source PNG size against the attachment rectangle, no tolerance).
   const scaled = placements.filter((item) => item.scale.x !== 1 || item.scale.y !== 1);
   add(
     'scale',
@@ -265,6 +305,30 @@ export function sheetAssembleCommand(options: SheetAssemblyOptions): CommandResu
     scaled.length === 0
       ? 'Each part has the size of its attachment rectangle. No scale change, no resampling.'
       : `Parts with another size than the attachment rectangle (not resampled): ${scaled.map((item) => item.slot).join(', ')}.`
+  );
+  // Transformed dimensions: one k for all parts, box = k x source size, and each region attachment has exactly that scale (no per-part value).
+  const regionScale = new Map<string, { x: unknown; y: unknown }>();
+  for (const skin of parsed.skins)
+    for (const [slot, entries] of Object.entries(skin.attachments)) {
+      const region = entries[slot];
+      if (region) regionScale.set(slot, { x: region.scaleX, y: region.scaleY });
+    }
+  const uniformProblems: string[] = [];
+  for (const item of placements) {
+    const part = bySlot.get(item.slot) as ManifestPart;
+    if (item.uniformScale !== k) uniformProblems.push(`${item.slot}: scale ${item.uniformScale}`);
+    if (Math.abs(item.box.width - k * part.size.width) > 1e-9 || Math.abs(item.box.height - k * part.size.height) > 1e-9) uniformProblems.push(`${item.slot}: box is not k x source size`);
+    const written = regionScale.get(item.slot);
+    const expected = k === 1 ? undefined : k;
+    if (!written || written.x !== expected || written.y !== expected) uniformProblems.push(`${item.slot}: region scale ${String(written?.x)} x ${String(written?.y)}`);
+  }
+  const ratios = placements.flatMap((item) => [item.transformedScale.x, item.transformedScale.y]);
+  add(
+    'uniform_scale',
+    uniformProblems.length === 0,
+    uniformProblems.length === 0
+      ? `One region scale k = ${k} (${extraction.scale === null ? 'no scale field: k = 1' : `1 / sheetPxPerContractPx ${extraction.scale.sheetPxPerContractPx}`}) for all ${placements.length} parts; PNG bytes unchanged. Informational: transformed size / attachment rectangle ${Math.min(...ratios).toFixed(3)} to ${Math.max(...ratios).toFixed(3)}.`
+      : uniformProblems.slice(0, 8).join('; ')
   );
 
   // Renders (local nearest-neighbor renderer of the MVP-A package, not Spine).
@@ -275,7 +339,20 @@ export function sheetAssembleCommand(options: SheetAssemblyOptions): CommandResu
     const placement = placementOf.get(slot.id);
     const raster = images.get(slot.id);
     if (!placement || !raster) continue;
-    for (let y = 0; y < raster.height; y += 1) for (let x = 0; x < raster.width; x += 1) direct.blend(placement.box.left + x, placement.box.top + y, raster.pixel(x, y));
+    if (k === 1) {
+      for (let y = 0; y < raster.height; y += 1) for (let x = 0; x < raster.width; x += 1) direct.blend(placement.box.left + x, placement.box.top + y, raster.pixel(x, y));
+      continue;
+    }
+    // Scaled: each canvas pixel center inside the box takes the nearest source pixel (the same rule as the local renderer).
+    const { left, top, width: bw, height: bh } = placement.box;
+    for (let y = Math.max(0, Math.floor(top)); y < Math.min(height, Math.ceil(top + bh)); y += 1)
+      for (let x = Math.max(0, Math.floor(left)); x < Math.min(width, Math.ceil(left + bw)); x += 1) {
+        const sx = Math.floor(((x + 0.5 - left) * raster.width) / bw);
+        const sy = Math.floor(((y + 0.5 - top) * raster.height) / bh);
+        if (sx < 0 || sy < 0 || sx >= raster.width || sy >= raster.height) continue;
+        const pixel = raster.pixel(sx, sy);
+        if ((pixel[3] ?? 0) > 0) direct.blend(x, y, pixel);
+      }
   }
   const setupDifference = differentPixels(direct, setup);
   add('setup_pose_render', setupDifference.pixels === 0, `The skeleton setup pose gives ${setupDifference.pixels} different pixels against the direct placement of the parts in draw order.`);
@@ -393,11 +470,17 @@ export function sheetAssembleCommand(options: SheetAssemblyOptions): CommandResu
     coordinates: {
       sheet: 'V2-2 source sheet px, y down (sourceBox in extraction.json).',
       part: 'Part px, origin at the top-left corner of the extracted PNG (local joints in extraction.json).',
-      canvas: `Contract canvas px, ${width}x${height}, y down. Part box = contract joint of the slot bone - local joint, rounded to whole px.`,
+      canvas: `Contract canvas px, ${width}x${height}, y down. Part box = contract joint of the slot bone - k x local joint (k = ${k}); rounded to whole px only when k = 1. Box size = k x source size.`,
       spine: `Spine units, y up, origin at the contract rigOrigin (${contract.rigOrigin.x}, ${contract.rigOrigin.y}), 1 unit = 1 canvas px.`
     },
     jointPolicy:
       'Owner decision for this spike: the skeleton uses the contract joints. A descriptor joint of the slot bone places the part on the contract joint. Other descriptor joints are compared with the contract (jointResiduals). The skeleton is not changed for a character.',
+    scale: {
+      sheetPxPerContractPx: extraction.scale?.sheetPxPerContractPx ?? null,
+      k,
+      source: extraction.scale === null ? 'default (no scale field)' : 'extraction.json (descriptor scale)',
+      policy: 'One uniform region scale for all parts (Spine scaleX = scaleY = k). The PNG bytes are not resampled. The bones keep the contract joints and lengths.'
+    },
     placements,
     absentSlots: extraction.absent,
     animations: animations.map((animation) => ({ name: animation.name, duration: animation.duration, bones: animation.tracks.map((track) => track.bone) })),
@@ -406,7 +489,7 @@ export function sheetAssembleCommand(options: SheetAssemblyOptions): CommandResu
     limitations: [
       'Local nearest-neighbor renderer, not Spine. No Spine CLI import or export, no browser playback in this command.',
       'idle and wave are the MVP-A demonstration animations. They are not the version 1 animation set.',
-      'Synthetic flat-color parts at contract scale. A real sheet with another scale is reported (check scale) but not resampled.'
+      'The check scale compares the source PNG size with the attachment rectangle. The check uniform_scale checks the transformed size (k x source). Nothing is resampled; the local preview samples the nearest source pixel.'
     ]
   };
   packageFiles.push({ name: 'evidence/assembly.json', bytes: json(evidence) });
@@ -419,6 +502,7 @@ export function sheetAssembleCommand(options: SheetAssemblyOptions): CommandResu
       spineStatus: 'JSON_GENERATED',
       rig: evidence.rig,
       counts: { bones: parsed.bones.length, slots: parsed.slots.length, parts: extraction.parts.length, absentSlots: extraction.absent.length },
+      scale: evidence.scale,
       checks,
       waveEvidence: evidence.waveEvidence,
       files: all.map((file) => ({ name: file.name, sha256: sha256(file.bytes) }))

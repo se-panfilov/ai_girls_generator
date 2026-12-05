@@ -29,10 +29,10 @@ The 18 PNG files come from the real V2-2 extractor, not from the T1a mock packag
 Owner decision for this spike:
 
 - The skeleton uses the contract joints. All 28 bones are at their C0.5 contract joints. The skeleton is not changed for a character.
-- A descriptor joint of the slot bone places the part: `part box corner = contract joint − local joint`, rounded to whole pixels. The rounding is recorded.
+- A descriptor joint of the slot bone places the part: `part box corner = contract joint − k × local joint`. With `k = 1` the corner is rounded to whole pixels, and the rounding is recorded. For the uniform scale `k`, see [the uniform scale](V2_M1_UNIFORM_SCALE.md).
 - Without such a joint, the part goes to its contract attachment rectangle.
 - Other descriptor joints of the part (overlap child joints) are compared with their contract joints after the placement (`jointResiduals`). The check fails above the contract tolerance (2.5 % of the canvas height, 38.4 px).
-- The part size is compared with the attachment rectangle (`scale`). There is no resampling. A size difference fails the `scale` check.
+- The part size is compared with the attachment rectangle (`scale`). There is no resampling. A size difference fails the `scale` check. The check `uniform_scale` checks the transformed size.
 
 | Frame  | Units and origin                                                                            |
 | ------ | ------------------------------------------------------------------------------------------- |
@@ -71,7 +71,7 @@ The browser run used headless Chromium (SwiftShader WebGL) in the agent containe
 - **Shoulder seam.** In the wave pose, the near upper arm turns about the shoulder joint on top of the torso. The mock parts have the contract overlap circles, so no gap shows at the elbow and the wrist. The shoulder looks acceptable for flat art; a real sheet can show a seam.
 - **Far arm moves a little.** `wave` turns `chest` by 2°, so the far arm and the head move a little. This is the MVP-A animation, unchanged.
 - **Leaf bones.** Bones without children (hands, feet, head, ears) have no direction (local rotation 0, length 0). It does not change the art, only the bone display in Spine.
-- **Scale.** `extraction.json` does not carry `scale.sheetPxPerContractPx`. The spike compares the part size with the attachment rectangle. A real sheet at another scale fails the `scale` check; a scale step (Spine region scale or recorded resampling) is a separate decision.
+- **Scale.** `extraction.json` carries the descriptor `scale.sheetPxPerContractPx`, and `sheet-assemble` uses it as one uniform Spine region scale (see [the uniform scale](V2_M1_UNIFORM_SCALE.md)). The `scale` check still compares the source size with the attachment rectangle, so a real sheet at another scale still fails it. Resampling is not done.
 - **Placement only by translation.** No rotation and no per-part fit. A real part drawn at another angle needs regeneration or a recorded correction (contract G2).
 - **Animations.** `idle` and `wave` are the MVP-A demonstration animations, not the version 1 animation set (D5).
 

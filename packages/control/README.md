@@ -303,7 +303,7 @@ node packages/control/dist/src/cli.js sheet-extract --contract packages/control/
 
 - It runs the `sheet-check` rules first. A descriptor error (exit 2) or a sheet check FAIL (exit 1) writes nothing.
 - For each part region it copies the RGBA bytes of the box, without a change, to `parts/<slot>.png`. The slot comes from the descriptor. The file name comes from the contract slot id. Reference and ignore regions are not extracted. Weak alpha is kept and counted.
-- `extraction.json` is the manifest: source and descriptor SHA-256, rig id and contract version, tool version, and for each part the slot, the source box, the output size, the file and pixel SHA-256, the alpha counts, and the joints in sheet and part coordinates. Absent optional slots are listed as `absent_by_design`.
+- `extraction.json` is the manifest: source and descriptor SHA-256, rig id and contract version, tool version, and for each part the slot, the source box, the output size, the file and pixel SHA-256, the alpha counts, and the joints in sheet and part coordinates. Absent optional slots are listed as `absent_by_design`. When the descriptor has `scale.sheetPxPerContractPx`, the manifest copies it without a change.
 - The output directory must be new or empty. The result is written to a temporary directory and renamed, so it is complete or absent. `--force` is refused.
 
 ## Skeleton assembly spike (V2-3)
@@ -317,6 +317,8 @@ node packages/control/dist/src/cli.js sheet-assemble --contract packages/control
 
 - The skeleton is the contract skeleton: 28 bones at the contract joints, 27 slots in contract draw order, the MVP-A `idle` and `wave`.
 - A descriptor joint of the slot bone places a part on the contract joint. Without it, the part goes to its attachment rectangle. Offsets, rounding, joint residuals, and scale are recorded in `evidence/assembly.json`. No pixel is changed or resampled.
+- Uniform character scale: when `extraction.json` has `scale.sheetPxPerContractPx`, the tool uses one scale `k = 1 / sheetPxPerContractPx` for all parts. Each region attachment gets `scaleX` = `scaleY` = `k`, and the local joint offsets and the part size are multiplied by `k`. The bones keep the contract joints and lengths. The PNG bytes are not resampled. Without the field, `k = 1` and the output is the same as before.
+- The check `scale` compares the source PNG size with the attachment rectangle, without a change. The check `uniform_scale` checks the transformed size (`k` × source size) and the region scale of each attachment.
 - The layout is the MVP-A layout, so `spine-validate` can import and export it. The status is `JSON_GENERATED` until then.
 
 ## Exit status
