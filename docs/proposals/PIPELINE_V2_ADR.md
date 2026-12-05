@@ -7,6 +7,7 @@ Related documents:
 - [Pipeline v1 and its deprecation policy](../PIPELINE_V1.md)
 - [Component inventory and deferred cleanup plan](../COMPONENT_INVENTORY.md)
 - [Roadmap](../ROADMAP.md#pipeline-generations-d35)
+- [Character-first research direction](CHARACTER_FIRST_RESEARCH_DIRECTION.md) (D38): the preferred research direction for Stage 3 of D37. It does not change D35. Pipeline v2 stays the primary workflow and is the experimental baseline.
 
 ## Contents
 
